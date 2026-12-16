@@ -100,6 +100,40 @@
   },
   {
     "type": "function",
+    "name": "claimForDeployment",
+    "inputs": [
+      {
+        "name": "network",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "tenant",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "dseq",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "gseq",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "claimMarket",
     "inputs": [
       {
@@ -291,6 +325,39 @@
   },
   {
     "type": "function",
+    "name": "reserveDeployment",
+    "inputs": [
+      {
+        "name": "claimId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "network",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "tenant",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "dseq",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "gseq",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "setOrderBook",
     "inputs": [
       {
@@ -345,6 +412,11 @@
       }
     ],
     "anonymous": false
+  },
+  {
+    "type": "error",
+    "name": "DeploymentAlreadyBound",
+    "inputs": []
   },
   {
     "type": "error",

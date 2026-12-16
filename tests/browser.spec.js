@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { Contract } from "ethers";
+import { Contract, encodeBytes32String } from "ethers";
 import { abis } from "../src/chain.js";
 import { akashProviderAddress, akashTenantAddress, deployFixture } from "./fixture.mjs";
 const rpc = process.env.TEST_RPC_URL;
@@ -94,7 +94,8 @@ test("provider and buyer complete the workflow through the UI", async ({
   await expect(providerSection).toHaveCount(0);
   const holdings = tenantSection.locator("../..");
   await expect(holdings.locator("tbody tr")).toHaveCount(1);
-  await expect(holdings.locator("tbody tr td").nth(3)).toHaveText("1");
+  const holdingHeaders = await holdings.getByRole("columnheader").allTextContents();
+  await expect(holdings.getByRole("cell").nth(holdingHeaders.indexOf("Wallet units"))).toHaveText("1");
   await page.getByRole("button", { name: "Exercise", exact: true }).click();
   const exerciseDialog = page.getByRole("dialog", { name: "Exercise option" });
   const akashAddress = exerciseDialog.getByRole("textbox", { name: "Akash wallet address" });
@@ -115,9 +116,28 @@ test("provider and buyer complete the workflow through the UI", async ({
   await expect(tenantSection).toHaveCount(0);
   const claims = page.getByRole("heading", { name: "Claims", exact: true }).locator("../..");
   await expect(claims.locator("tbody tr")).toHaveCount(1);
+  expect((await claims.getByRole("columnheader").allTextContents()).slice(0, 4))
+    .toEqual(holdingHeaders.slice(0, 4));
+  await expect(claims.getByRole("cell", { name: "1666.666666", exact: true })).toBeVisible();
   await expect(claims.getByRole("cell", { name: akashTenantAddress })).toBeVisible();
   await expect(claims.getByRole("cell", { name: akashProviderAddress })).toBeVisible();
   await expect(claims.getByRole("cell", { name: "Tenant", exact: true })).toBeVisible();
+  const manifestHash = `0x${"ab".repeat(32)}`;
+  await claims.getByRole("button", { name: "Bind deployment", exact: true }).click();
+  await claims.getByLabel("Deployment binding JSON for claim #1").fill(JSON.stringify({
+    chainId: String((await fixture.provider.getNetwork()).chainId),
+    market: market.target,
+    claimId: "1",
+    network: "sandbox-2",
+    dseq: "1234",
+    gseq: 1,
+    manifestHash,
+  }));
+  await submit("Confirm binding");
+  await expect(claims.getByRole("cell", { name: "sandbox-2 · 1234 / 1" })).toBeVisible();
+  expect(Array.from(await market.deploymentBindings(1))).toEqual([
+    encodeBytes32String("sandbox-2"), 1234n, 1n, manifestHash,
+  ]);
   const unrelated = await fixture.provider.getSigner(2);
   await page.getByLabel("Active wallet", { exact: true }).selectOption(await unrelated.getAddress());
   await expect(claims).toContainText("No claims for this wallet in this market.");

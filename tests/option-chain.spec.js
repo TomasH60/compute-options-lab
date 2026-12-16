@@ -93,16 +93,20 @@ test("option chain filters and selects actual contracts without sending transact
   await expect(page.getByRole("button", { name: "Place limit order", exact: true })).toBeDisabled();
   const key = (m, id) => `${m.target.toLowerCase()}:${id}`;
   const row = table.locator(`tr[data-series="${key(first, 0)}"]`);
-  await expect(row.locator("td").nth(1)).toHaveText("3");
-  await expect(row.locator("td").nth(2)).toHaveText("0.4");
-  await expect(row.locator("td").nth(4)).toHaveText("0.6");
-  await expect(row.locator("td").nth(5)).toHaveText("5");
-  await expect(row.locator("td").nth(6)).toHaveText("0.2");
+  const headers = await table.getByRole("columnheader").allTextContents();
+  const column = (optionRow, name) => optionRow.getByRole("cell").nth(headers.indexOf(name));
+  expect(headers.slice(0, 4)).toEqual(["Option", "Delivery hour", "Strike (USDC)", "Akash rate (uact/block)"]);
+  await expect(column(row, "Akash rate (uact/block)")).toHaveText("1666.666666");
+  await expect(column(row, "Bid size")).toHaveText("3");
+  await expect(column(row, "Bid")).toHaveText("0.4");
+  await expect(column(row, "Ask")).toHaveText("0.6");
+  await expect(column(row, "Ask size")).toHaveText("5");
+  await expect(column(row, "Spread")).toHaveText("0.2");
   const slots = page.getByRole("group", {name: "Delivery slots"});
   await slots.locator(`button[data-slot="${start + 3600}"]`).click();
   await expect(table.locator("tbody tr")).toHaveCount(2);
   const missing = table.locator(`tr[data-series="${key(first, 1)}"]`);
-  await expect(missing.locator("td").nth(2)).toHaveText("—");
+  await expect(column(missing, "Bid")).toHaveText("—");
   await slots.locator(`button[data-slot="${start}"]`).click();
   await expect(table.locator("tbody tr")).toHaveCount(3);
   expect(await table.locator("tbody .strike-column").allTextContents()).toEqual(

@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { akashProviderAddress, akashTenantAddress, deployFixture } from "../tests/fixture.mjs";
-import { connect, snapshot, contract, usd } from "../src/chain.js";
+import { connect, snapshot, contract, readWalletClaims, usd } from "../src/chain.js";
 import {
   nextHour,
   DAY,
@@ -183,6 +183,10 @@ try {
   await tx(buyMarket.exercise(0, akashTenantAddress));
   assert.equal((await market.claims(1)).strike, usd("1"));
   assert.equal((await market.claims(1)).akashTenantAddress, akashTenantAddress);
+  const [firstWalletClaim] = await readWalletClaims(
+    c, buyer, address, (await f.provider.getBlock("latest")).number, () => false,
+  );
+  assert.equal(firstWalletClaim.claim.akashRateScaled, 1_666_666_666n);
   await tx(
     buyBook.marketOrder({
       side: 0,

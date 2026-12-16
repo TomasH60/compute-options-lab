@@ -58,7 +58,7 @@ export async function readOptionChain(
           { length: Math.min(8, meta.seriesCount - offset) },
           async (_, i) => {
             const id = offset + i;
-            const [strike, start, balance, bid, ask, config] =
+            const [strike, start, balance, bid, ask, config, akashRateScaled] =
               await Promise.all([
                 option.strikePrice(id, overrides),
                 option.slotStart(id, overrides),
@@ -72,6 +72,7 @@ export async function readOptionChain(
                 book && registered
                   ? book.getTokenIdInfo(meta.address, id, overrides)
                   : null,
+                meta.version >= 11 ? option.akashRateScaled(id, overrides) : null,
               ]);
             const [bids, asks] = await Promise.all([
               bid
@@ -88,6 +89,7 @@ export async function readOptionChain(
               grade: meta.grade,
               expiry: meta.expiry,
               strike,
+              akashRateScaled,
               start: Number(start),
               balance,
               bid,

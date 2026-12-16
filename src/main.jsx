@@ -8,6 +8,10 @@ import {
   isAddress,
   toQuantity,
   Interface,
+  encodeBytes32String,
+  decodeBytes32String,
+  isHexString,
+  ZeroHash,
 } from "ethers";
 import {
   abis,
@@ -52,6 +56,18 @@ const tabs = [
   "Contract console",
 ];
 const date = (s) => new Date(Number(s) * 1000).toLocaleString();
+const optionHeaders = ["Option", "Delivery hour", "Strike (USDC)", "Akash rate (uact/block)"];
+
+function OptionTermsCells({ tokenId, start, strike, akashRateScaled }) {
+  return (
+    <>
+      <td>#{String(tokenId)}</td>
+      <td>{start == null ? "—" : date(start)}</td>
+      <td>{strike == null ? "—" : money(strike)}</td>
+      <td>{akashRateScaled == null ? "—" : money(akashRateScaled)}</td>
+    </>
+  );
+}
 const field = (name, label, value = "", extra = {}) => ({
   name,
   label,
@@ -93,9 +109,11 @@ function PositionSections({ connection, account, markets, block, provider, rende
     </>
   );
 }
-function ClaimsCard({ connection, account, market, data }) {
+function ClaimsCard({ connection, account, market, data, busy, onBind }) {
   const [claims, setClaims] = useState(null);
   const [error, setError] = useState("");
+  const [bindingId, setBindingId] = useState(null);
+  const [bindingJson, setBindingJson] = useState("");
   const block = data?.block;
   const ready = Boolean(connection && account && market && block !== undefined);
   useEffect(() => {
@@ -114,10 +132,10 @@ function ClaimsCard({ connection, account, market, data }) {
         <p className="empty" role="status">Loading claims…</p>
       ) : (
         <Table
-          headers={["Claim", "Option", "Your role", "Delivery hour", "Akash tenant address", "Akash provider address", "Strike (USDC)", "Status"]}
+          headers={[...optionHeaders, "Claim", "Your role", "Akash tenant address", "Akash provider address", "Status", "Deployment binding"]}
           empty={!ready ? "Select a market to view claims." : !claims.length ? "No claims for this wallet in this market." : ""}
         >
-          {claims?.map(({ id, claim, confirmed }) => {
+          {claims?.map(({ id, claim, confirmed, binding }) => {
             const tenant = same(claim.exerciser, account);
             const provider = same(claim.provider, account);
             const offer = options.get(String(claim.tokenId));
@@ -125,18 +143,43 @@ function ClaimsCard({ connection, account, market, data }) {
               ? "Awaiting confirmation" : "Pending delivery";
             return (
               <tr key={String(id)}>
+                <OptionTermsCells
+                  tokenId={claim.tokenId}
+                  start={offer?.start}
+                  strike={claim.strike}
+                  akashRateScaled={claim.akashRateScaled}
+                />
                 <td>#{String(id)}</td>
-                <td>#{String(claim.tokenId)}</td>
                 <td>{tenant && provider ? "Tenant & provider" : tenant ? "Tenant" : "Provider"}</td>
-                <td>{offer ? date(offer.start) : "—"}</td>
                 <td><code>{claim.akashTenantAddress}</code></td>
                 <td><code>{claim.akashProviderAddress}</code></td>
-                <td>{money(claim.strike)}</td>
                 <td>{status}</td>
+                <td>{binding?.dseq
+                  ? <span title={binding.manifestHash}>{decodeBytes32String(binding.network)} · {String(binding.dseq)} / {String(binding.gseq)}</span>
+                  : binding && tenant && !confirmed && offer && data.timestamp < offer.start
+                    ? <button className="small secondary" disabled={busy} onClick={() => {
+                        setBindingId(id);
+                        setBindingJson("");
+                      }}>Bind deployment</button>
+                    : "—"}</td>
               </tr>
             );
           })}
         </Table>
+      )}
+      {bindingId !== null && (
+        <form aria-label="Bind claim deployment" onSubmit={(event) => {
+          event.preventDefault();
+          onBind(bindingId, bindingJson);
+        }}>
+          <label>
+            Deployment binding JSON for claim #{String(bindingId)}
+            <textarea required value={bindingJson} onChange={(event) => setBindingJson(event.target.value)} />
+          </label>
+          <p>Paste the output of <code>leasefi lease prepare</code> for this claim.</p>
+          <button type="submit" disabled={busy}>Confirm binding</button>
+          <button type="button" className="secondary" onClick={() => setBindingId(null)}>Cancel</button>
+        </form>
       )}
     </Card>
   );
@@ -577,6 +620,7 @@ function App() {
     field("quantity", "Quantity", "1"),
   ];
   const myPositions = (data?.positions || []).filter((p) => same(p.provider, account));
+  const offersById = new Map((data?.series || []).map((offer) => [offer.id, offer]));
   const myOrders = (data?.orders || []).filter((o) => same(o.maker, account));
   const myHoldings = (data?.series || []).map((s) => {
     const pending = myOrders.filter((o) => o.isNFT && String(o.tokenId) === String(s.id) && o.claimable > 0n);
@@ -1164,9 +1208,10 @@ function App() {
               >
                 <Table
                   headers={[
-                    "ID / token",
+                    ...optionHeaders,
+                    "Order",
                     "Side",
-                    "Price",
+                    "Premium (USDC)",
                     "Remaining",
                     "Claimable",
                     "Actions",
@@ -1179,9 +1224,8 @@ function App() {
                 >
                   {myOrders.map((o) => (
                     <tr key={String(o.id)}>
-                      <td>
-                        #{String(o.id)} / #{String(o.tokenId)}
-                      </td>
+                      <OptionTermsCells {...offersById.get(Number(o.tokenId))} tokenId={o.tokenId} />
+                      <td>#{String(o.id)}</td>
                       <td>{o.side ? "Sell" : "Buy"}</td>
                       <td>{money(o.price)}</td>
                       <td>
@@ -1255,11 +1299,11 @@ function App() {
                     >
                       <Table
                         headers={[
-                          "Token",
+                          ...optionHeaders,
                           "Provider",
                           "Akash provider address",
                           "Units / exercised",
-                          "Initial premium",
+                          "Initial premium (USDC)",
                           "Collateral locked (USDC)",
                         ]}
                         empty={
@@ -1270,7 +1314,7 @@ function App() {
                       >
                         {myPositions.map((p) => (
                           <tr key={p.id}>
-                            <td>#{String(p.tokenId)}</td>
+                            <OptionTermsCells {...offersById.get(Number(p.tokenId))} tokenId={p.tokenId} />
                             <td title={p.provider}>
                               {same(p.provider, account) ? "You" : short(p.provider)}
                             </td>
@@ -1288,14 +1332,12 @@ function App() {
                   renderHoldings={(tenant) => (tenant || myHoldings.some((s) => s.claimable > 0n)) && (
                     <Card title={tenant ? "Tenant" : "Options awaiting claim"} wide>
                       <Table
-                        headers={["Option", "Delivery hour", "Strike (USDC)", "Wallet units", "Exercisable", "Awaiting claim", "Actions"]}
+                        headers={[...optionHeaders, "Wallet units", "Exercisable", "Awaiting claim", "Actions"]}
                         empty={!myHoldings.length ? "No options held in this market." : ""}
                       >
                         {myHoldings.map((s) => (
                           <tr key={s.id}>
-                            <td>#{s.id}</td>
-                            <td>{date(s.start)}</td>
-                            <td>{money(s.strike)}</td>
+                            <OptionTermsCells {...s} tokenId={s.id} />
                             <td>{String(s.balance)}</td>
                             <td>{String(s.exercisable)}</td>
                             <td>{String(s.claimable)}</td>
@@ -1333,6 +1375,21 @@ function App() {
                 account={account}
                 market={option}
                 data={data?.option === option ? data : null}
+                busy={Boolean(busy)}
+                onBind={(claimId, input) => run("Bind deployment", async () => {
+                  const plan = JSON.parse(input);
+                  if (String(plan.chainId) !== c.chainId || !same(plan.market, option) || plan.claimId !== String(claimId)) {
+                    throw Error("The binding plan belongs to a different chain, market, or claim.");
+                  }
+                  if (typeof plan.network !== "string" || !/^[a-zA-Z0-9._-]{1,31}$/.test(plan.network) ||
+                    typeof plan.dseq !== "string" || !/^[1-9][0-9]*$/.test(plan.dseq) ||
+                    BigInt(plan.dseq) > 18446744073709551615n || plan.gseq !== 1 ||
+                    !isHexString(plan.manifestHash, 32) || plan.manifestHash === ZeroHash) {
+                    throw Error("The plan must specify a valid Akash network, DSEQ, group 1, and manifest hash.");
+                  }
+                  await send("option", "bindDeployment",
+                    [claimId, encodeBytes32String(plan.network), BigInt(plan.dseq), plan.gseq, plan.manifestHash]);
+                })}
               />
             </>
           )}

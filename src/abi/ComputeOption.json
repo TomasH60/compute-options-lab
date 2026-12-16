@@ -65,6 +65,25 @@
   },
   {
     "type": "function",
+    "name": "akashRateScaled",
+    "inputs": [
+      {
+        "name": "tokenId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "balanceOf",
     "inputs": [
       {
@@ -110,6 +129,39 @@
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "bindDeployment",
+    "inputs": [
+      {
+        "name": "claimId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "network",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "dseq",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "gseq",
+        "type": "uint32",
+        "internalType": "uint32"
+      },
+      {
+        "name": "manifestHash",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -198,6 +250,11 @@
         "name": "akashProviderAddress",
         "type": "string",
         "internalType": "string"
+      },
+      {
+        "name": "akashRateScaled",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -256,6 +313,40 @@
         "name": "",
         "type": "uint256",
         "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "deploymentBindings",
+    "inputs": [
+      {
+        "name": "claimId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "network",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "dseq",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "gseq",
+        "type": "uint32",
+        "internalType": "uint32"
+      },
+      {
+        "name": "manifestHash",
+        "type": "bytes32",
+        "internalType": "bytes32"
       }
     ],
     "stateMutability": "view"
@@ -950,6 +1041,43 @@
   },
   {
     "type": "event",
+    "name": "DeploymentBound",
+    "inputs": [
+      {
+        "name": "claimId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "network",
+        "type": "bytes32",
+        "indexed": true,
+        "internalType": "bytes32"
+      },
+      {
+        "name": "dseq",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      },
+      {
+        "name": "gseq",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      },
+      {
+        "name": "manifestHash",
+        "type": "bytes32",
+        "indexed": false,
+        "internalType": "bytes32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "OfferCreated",
     "inputs": [
       {
@@ -1163,6 +1291,16 @@
   },
   {
     "type": "error",
+    "name": "DeploymentAlreadyBound",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "DeploymentBindingTooLate",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "DirectOrderBookTransfer",
     "inputs": []
   },
@@ -1302,6 +1440,11 @@
   {
     "type": "error",
     "name": "InvalidAmount",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidDeploymentBinding",
     "inputs": []
   },
   {

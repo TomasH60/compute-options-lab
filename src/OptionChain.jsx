@@ -188,8 +188,8 @@ export function OptionChain({
         Scroll the quote table horizontally to compare prices.
       </p>
       <div className="chain-legend">
-        <span className="chain-bid-label">BID · buyers</span>
         <span>STRIKE</span>
+        <span className="chain-bid-label">BID · buyers</span>
         <span className="chain-ask-label">ASK · sellers</span>
       </div>
       {loading ? (
@@ -211,10 +211,13 @@ export function OptionChain({
           <table aria-label="Option chain quotes">
             <thead>
               <tr>
+                <th>Option</th>
+                <th>Delivery hour</th>
+                <th className="strike-column">Strike (USDC)</th>
+                <th>Akash rate (uact/block)</th>
                 <th>Grade</th>
                 <th>Bid size</th>
                 <th>Bid</th>
-                <th className="strike-column">Strike</th>
                 <th>Ask</th>
                 <th>Ask size</th>
                 <th>Spread</th>
@@ -239,6 +242,19 @@ export function OptionChain({
                     className={`${active ? "chain-selected " : ""}${!row.open ? "chain-closed" : ""}`}
                     aria-selected={active}
                   >
+                    <td title={row.market}>#{row.id}</td>
+                    <td>{date(row.start)}</td>
+                    <td className="strike-column">
+                      <button
+                        className="chain-price"
+                        disabled={busy}
+                        aria-label={`Select strike ${row.key}`}
+                        onClick={() => pick(row)}
+                      >
+                        {money(row.strike)}
+                      </button>
+                    </td>
+                    <td>{row.akashRateScaled == null ? "—" : money(row.akashRateScaled)}</td>
                     <td title={`${row.market} · #${row.id}${state ? ` · ${state}` : ""}`}>{"ABC"[row.grade]}</td>
                     <td className="bid-cell">
                       {row.bid ? String(row.bidSize) : "—"}
@@ -251,16 +267,6 @@ export function OptionChain({
                         onClick={() => pick(row)}
                       >
                         {row.bid ? money(row.bid) : "—"}
-                      </button>
-                    </td>
-                    <td className="strike-column">
-                      <button
-                        className="chain-price"
-                        disabled={busy}
-                        aria-label={`Select strike ${row.key}`}
-                        onClick={() => pick(row)}
-                      >
-                        {money(row.strike)}
                       </button>
                     </td>
                     <td className="ask-cell">

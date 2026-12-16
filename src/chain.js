@@ -162,14 +162,20 @@ export async function readWalletClaims(c, account, market, block, cancelled) {
     .map(({ args }) => args.claimId)
     .reverse();
   const claims = [];
+  if (ids.length === 0 || cancelled()) return claims;
   const blockTag = { blockTag: block };
+  const version = await option.marketVersion(blockTag);
+  const claimReader = version >= 11n ? option : new Contract(market, [
+    "function claims(uint256) view returns (address exerciser, address provider, uint256 tokenId, uint256 positionId, uint256 strike, string akashTenantAddress, string akashProviderAddress)",
+  ], c.provider);
   for (let offset = 0; offset < ids.length && !cancelled(); offset += 12) {
     const batch = await Promise.all(ids.slice(offset, offset + 12).map(async (id) => {
-      const [claim, confirmed] = await Promise.all([
-        option.claims(id, blockTag),
+      const [claim, confirmed, binding] = await Promise.all([
+        claimReader.claims(id, blockTag),
         option.deliveryConfirmed(id, blockTag),
+        version >= 12n ? option.deploymentBindings(id, blockTag) : null,
       ]);
-      return { id, claim, confirmed };
+      return { id, claim, confirmed, binding };
     }));
     claims.push(...batch);
   }
@@ -186,16 +192,18 @@ export async function snapshot(c, account, selectedOption) {
     Array.from({ length: count }, async (_, i) => {
       const address = await r.options(i, blockTag);
       const m = contract(c, "option", address);
-      const [grade, expiry, seriesCount] = await Promise.all([
+      const [grade, expiry, seriesCount, version] = await Promise.all([
         m.grade(blockTag),
         m.expiry(blockTag),
         m.seriesCount(blockTag),
+        m.marketVersion(blockTag),
       ]);
       return {
         address,
         grade: Number(grade),
         expiry: Number(expiry),
         seriesCount: Number(seriesCount),
+        version: Number(version),
       };
     }),
   );
@@ -239,7 +247,7 @@ export async function snapshot(c, account, selectedOption) {
   );
   result.series = await Promise.all(
     Array.from({ length: selectedMarket.seriesCount }, async (_, id) => {
-      const [strike, start, end, balance, exercisable, info, bid, ask] = await Promise.all([
+      const [strike, start, end, balance, exercisable, info, bid, ask, akashRateScaled] = await Promise.all([
         m.strikePrice(id),
         m.slotStart(id),
         m.slotEnd(id),
@@ -248,10 +256,12 @@ export async function snapshot(c, account, selectedOption) {
         b ? b.getTokenIdInfo(option, id) : null,
         b ? b.getHighestBid(option, id) : 0n,
         b ? b.getLowestAsk(option, id) : 0n,
+        selectedMarket.version >= 11 ? m.akashRateScaled(id, blockTag) : null,
       ]);
       return {
         id,
         strike,
+        akashRateScaled,
         start: Number(start),
         end: Number(end),
         balance,
