@@ -179,8 +179,11 @@ try {
   await assert.rejects(tx(book.connect(unfunded).marketOrder({side: 0, option: address, tokenId: 0, quantity: 1, totalCost: usd("0.5")}, {gasLimit: 3000000})));
   assert.equal(await vault.totalLockedPremiums(), premiumBeforeFailure);
   assert.equal((await market.mintPositions(1)).assignedUnits, assignedBeforeFailure);
-  await tx(usdc.connect(f.buyer).approve(address, usd("10")));
+  const balanceBeforeExercise = await usdc.balanceOf(buyer);
+  assert.equal(await usdc.allowance(buyer, address), 0n);
   await tx(buyMarket.exercise(0, akashTenantAddress));
+  assert.equal(await usdc.balanceOf(buyer), balanceBeforeExercise);
+  assert.equal(await usdc.balanceOf(address), 0n);
   assert.equal((await market.claims(1)).strike, usd("1"));
   assert.equal((await market.claims(1)).akashTenantAddress, akashTenantAddress);
   const [firstWalletClaim] = await readWalletClaims(
@@ -332,7 +335,6 @@ try {
   assert.equal(await nextMarket.balanceOf(traderAddress, 0), 2n);
   assert.equal(await nextMarket.exercisableBalanceOf(traderAddress, 0), 0n);
   await tx(buyBook.marketOrder(buy("1")));
-  await tx(usdc.connect(f.buyer).approve(nextMarketAddress, usd("2")));
   const previousClaimCount = await f.registry.claimCount();
   await tx(nextMarket.connect(f.buyer).exercise(0, akashTenantAddress));
   await tx(nextMarket.connect(f.buyer).exercise(0, akashTenantAddress));

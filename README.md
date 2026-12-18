@@ -60,7 +60,7 @@ Redeploy the **registry and order book** after updating both Solidity repos. Dep
 
 Minting locks **premium × quantity** from the provider's available vault balance. There is no separate bond input. Deposit USDC in Wallets before minting. The mint form shows required collateral, available collateral, and any shortfall; it blocks minting when the balance is insufficient. Resuming a batch only requires collateral for mints not yet confirmed.
 
-A primary fill makes its quantity exercisable and adds it to the delivery queue in fill order. Purchased options retain their exercise rights through resales and wallet transfers. Positions shows the exercisable quantity in the active wallet. Buyer purchase payments are seller proceeds, separate from the provider's mint lock. Changing an ask, cancelling an order, transferring options, or reselling does not change existing collateral. Unused vault balances can be withdrawn. Locked collateral stays held until delivery finalization, which is not implemented yet; expiry alone does not release it.
+A primary fill makes its quantity exercisable and adds it to the delivery queue in fill order. Purchased options retain their exercise rights through resales and wallet transfers. Positions shows the exercisable quantity in the active wallet. Buyer purchase payments are seller proceeds, separate from the provider's mint lock. Changing an ask, cancelling an order, transferring options, or reselling does not change existing collateral. Unused vault balances can be withdrawn. Delivery confirmation releases the assigned unit’s collateral. Expiry alone does not release it.
 
 The exercise deadline remains shared by all hours and is before delivery starts. The delivery-window duration is distinct from that deadline. Dates use your browser timezone; each day here is 24 consecutive 3,600-second slots.
 
@@ -70,7 +70,8 @@ The exercise deadline remains shared by all hours and is before delivery starts.
 2. In **Markets**, create the default one-day window. Leave the exercise deadline before the delivery start.
 3. Select its first hour in the mint calendar. Enter strike **1**, premium **0.50**, quantity **5**, and a public Akash provider address. The form shows **2.5 USDC required**. Click **Mint and list selected options**.
 4. Switch to **Buyer**, mint mock USDC, and buy one option through Order book with a 1 USDC total cost bound.
-5. Click **Exercise** in Positions and enter the buyer’s public Akash wallet address. Confirmation pays the 1 USDC strike, burns one option, and records the tenant’s Akash address and the assigned mint position’s Akash provider address on the claim.
+5. Click **Exercise** in Positions and enter the buyer’s public Akash wallet address. Exercise burns one option and records the reference strike, Akash rate, and both Akash addresses on the claim. Akash bills the lease. Exercise requires no USDC approval or strike transfer.
+   Use the COP CLI to register the claim, prepare the SDL with `cop lease prepare <leaseId> --sdl gpu.yaml`, and sign with `cop lease bind <leaseId>`. Positions displays the resulting binding.
 6. Switch back to the provider to claim sale proceeds or cancel remaining orders. The 2.5 USDC mint collateral remains locked.
 7. To test another strike, start a new mint batch for the same hour with strike **3** and premium **1.20**. The original options still have strike **1**; both offers appear in the same market’s option chain.
 

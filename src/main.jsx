@@ -8,10 +8,7 @@ import {
   isAddress,
   toQuantity,
   Interface,
-  encodeBytes32String,
   decodeBytes32String,
-  isHexString,
-  ZeroHash,
 } from "ethers";
 import {
   abis,
@@ -109,11 +106,9 @@ function PositionSections({ connection, account, markets, block, provider, rende
     </>
   );
 }
-function ClaimsCard({ connection, account, market, data, busy, onBind }) {
+function ClaimsCard({ connection, account, market, data }) {
   const [claims, setClaims] = useState(null);
   const [error, setError] = useState("");
-  const [bindingId, setBindingId] = useState(null);
-  const [bindingJson, setBindingJson] = useState("");
   const block = data?.block;
   const ready = Boolean(connection && account && market && block !== undefined);
   useEffect(() => {
@@ -157,29 +152,12 @@ function ClaimsCard({ connection, account, market, data, busy, onBind }) {
                 <td>{binding?.dseq
                   ? <span title={binding.manifestHash}>{decodeBytes32String(binding.network)} · {String(binding.dseq)} / {String(binding.gseq)}</span>
                   : binding && tenant && !confirmed && offer && data.timestamp < offer.start
-                    ? <button className="small secondary" disabled={busy} onClick={() => {
-                        setBindingId(id);
-                        setBindingJson("");
-                      }}>Bind deployment</button>
+                    ? <code>cop lease bind</code>
                     : "—"}</td>
               </tr>
             );
           })}
         </Table>
-      )}
-      {bindingId !== null && (
-        <form aria-label="Bind claim deployment" onSubmit={(event) => {
-          event.preventDefault();
-          onBind(bindingId, bindingJson);
-        }}>
-          <label>
-            Deployment binding JSON for claim #{String(bindingId)}
-            <textarea required value={bindingJson} onChange={(event) => setBindingJson(event.target.value)} />
-          </label>
-          <p>Paste the output of <code>leasefi lease prepare</code> for this claim.</p>
-          <button type="submit" disabled={busy}>Confirm binding</button>
-          <button type="button" className="secondary" onClick={() => setBindingId(null)}>Cancel</button>
-        </form>
       )}
     </Card>
   );
@@ -269,7 +247,7 @@ function ExerciseDialog({ strike, busy, error, onSubmit, onCancel }) {
       }}
     >
       <h2 id="exercise-dialog-title">Exercise option</h2>
-      <p>Strike: {money(strike)} USDC. The Akash address is public on-chain.</p>
+      <p>Reference strike: {money(strike)} USDC. Exercise burns one option. Akash bills the lease. Your Akash address is public on-chain.</p>
       <Form
         fields={[field("akashTenantAddress", "Akash wallet address", "", { placeholder: "akash1…" })]}
         action="Confirm exercise"
@@ -1375,21 +1353,6 @@ function App() {
                 account={account}
                 market={option}
                 data={data?.option === option ? data : null}
-                busy={Boolean(busy)}
-                onBind={(claimId, input) => run("Bind deployment", async () => {
-                  const plan = JSON.parse(input);
-                  if (String(plan.chainId) !== c.chainId || !same(plan.market, option) || plan.claimId !== String(claimId)) {
-                    throw Error("The binding plan belongs to a different chain, market, or claim.");
-                  }
-                  if (typeof plan.network !== "string" || !/^[a-zA-Z0-9._-]{1,31}$/.test(plan.network) ||
-                    typeof plan.dseq !== "string" || !/^[1-9][0-9]*$/.test(plan.dseq) ||
-                    BigInt(plan.dseq) > 18446744073709551615n || plan.gseq !== 1 ||
-                    !isHexString(plan.manifestHash, 32) || plan.manifestHash === ZeroHash) {
-                    throw Error("The plan must specify a valid Akash network, DSEQ, group 1, and manifest hash.");
-                  }
-                  await send("option", "bindDeployment",
-                    [claimId, encodeBytes32String(plan.network), BigInt(plan.dseq), plan.gseq, plan.manifestHash]);
-                })}
               />
             </>
           )}
@@ -1419,7 +1382,6 @@ function App() {
               if (!(await market.isValidAkashTenantAddress(address))) {
                 throw Error("Enter a valid Akash wallet address starting with akash1.");
               }
-              await approve(option, exerciseRequest.strike);
               await send("option", "exercise", [exerciseRequest.tokenId, address]);
               setExerciseRequest(null);
             })}
